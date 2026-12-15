@@ -91,6 +91,8 @@ export async function PATCH(
       "registrationStart",
       "registrationEnd",
       "isRegistrationOpen",
+      "whatsappLink",
+      "googleSheetId",
       "tags",
       "keyHighlights",
       "Theme",
@@ -106,6 +108,31 @@ export async function PATCH(
       if (field in body) {
         data[field] = body[field];
       }
+    }
+
+    // Normalise and validate whatsappLink / googleSheetId if included in update
+    if ("whatsappLink" in data) {
+      const link = typeof data.whatsappLink === "string" ? data.whatsappLink.trim() : "";
+      if (!link || !/^https?:\/\/.+/i.test(link)) {
+        return NextResponse.json(
+          { error: "A valid WhatsApp group link (https://...) is required" },
+          { status: 400 },
+        );
+      }
+      data.whatsappLink = link;
+    }
+
+    if ("googleSheetId" in data) {
+      const raw = typeof data.googleSheetId === "string" ? data.googleSheetId.trim() : "";
+      const match = raw.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+      const sheetId = match ? match[1] : raw;
+      if (!sheetId) {
+        return NextResponse.json(
+          { error: "Google Sheet ID (or Sheets URL) is required" },
+          { status: 400 },
+        );
+      }
+      data.googleSheetId = sheetId;
     }
 
     // Strip & from department names

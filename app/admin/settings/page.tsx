@@ -8,6 +8,7 @@ import {
 import { PageHeader } from "@/components/admin/layout/PageHeader";
 import { Settings, User, Bell, Shield, Database } from "lucide-react";
 import { ThemeToggleSwitch } from "@/components/mode-toggle";
+import { MailSettingsCard } from "@/components/admin/MailSettingsCard";
 
 export default function SettingsPage() {
   const stats = [
@@ -72,6 +73,8 @@ export default function SettingsPage() {
             );
           })}
         </div>
+
+        <MailSettingsCard />
 
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
           <Card className="col-span-4">

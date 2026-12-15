@@ -69,12 +69,23 @@ export async function GET() {
   }
 }
 
+/** Extract a Google Sheet ID from either a raw ID or a full Google Sheets URL. */
+function extractGoogleSheetId(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  const trimmed = raw.trim();
+  const match = trimmed.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+  return match ? match[1] : trimmed;
+}
+
 /**
  * POST /api/admin/managed-events — Create a new managed event
  */
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
+
+    const whatsappLink = typeof body.whatsappLink === "string" ? body.whatsappLink.trim() : "";
+    const googleSheetId = extractGoogleSheetId(body.googleSheetId);
 
     const data = {
       title: body.title ?? "",
@@ -91,6 +102,8 @@ export async function POST(request: NextRequest) {
       registrationStart: body.registrationStart ?? null,
       registrationEnd: body.registrationEnd ?? null,
       isRegistrationOpen: body.isRegistrationOpen ?? false,
+      whatsappLink,
+      googleSheetId,
       createdBy: body.createdBy ?? "",
       tags: body.tags ?? [],
       keyHighlights: body.keyHighlights ?? [],
@@ -119,6 +132,20 @@ export async function POST(request: NextRequest) {
     if (!data.title) {
       return NextResponse.json(
         { error: "Title is required" },
+        { status: 400 },
+      );
+    }
+
+    if (!whatsappLink || !/^https?:\/\/.+/i.test(whatsappLink)) {
+      return NextResponse.json(
+        { error: "A valid WhatsApp group link (https://...) is required" },
+        { status: 400 },
+      );
+    }
+
+    if (!googleSheetId) {
+      return NextResponse.json(
+        { error: "Google Sheet ID (or Sheets URL) is required" },
         { status: 400 },
       );
     }

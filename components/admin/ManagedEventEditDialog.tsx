@@ -91,6 +91,8 @@ type EditFormState = {
   regStartDate: string; regStartTime: string;
   regEndDate: string;   regEndTime: string;
   isRegistrationOpen: boolean;
+  whatsappLink: string;
+  googleSheetId: string;
   createdBy: string;
   tags: string[]; keyHighlights: string[];
   Theme: string[];
@@ -109,7 +111,7 @@ const EMPTY_FORM: EditFormState = {
   venue: "", mode: "OFFLINE", status: "UPCOMING", eventType: "WORKSHOP",
   maxParticipants: 0,
   regStartDate: "", regStartTime: "", regEndDate: "", regEndTime: "",
-  isRegistrationOpen: false, createdBy: "",
+  isRegistrationOpen: false, whatsappLink: "", googleSheetId: "", createdBy: "",
   tags: [], keyHighlights: [],
   Theme: [...DEFAULT_THEME_COLORS],
   eligYears: [true, true, true, true], eligDepts: [],
@@ -198,6 +200,8 @@ function eventToForm(e: ManagedEvent): EditFormState {
     regEndDate:    toDateInput(e.registrationEnd),
     regEndTime:    toTimeInput(e.registrationEnd),
     isRegistrationOpen: e.isRegistrationOpen ?? false,
+    whatsappLink: e.whatsappLink || "",
+    googleSheetId: e.googleSheetId || "",
     createdBy:   e.createdBy || "",
     tags:         Array.isArray(e.tags) ? [...e.tags] : [],
     keyHighlights: Array.isArray(e.keyHighlights) ? [...e.keyHighlights] : [],
@@ -227,6 +231,12 @@ function formToPayload(f: EditFormState) {
     registrationStart: combineDatetime(f.regStartDate, f.regStartTime),
     registrationEnd:   combineDatetime(f.regEndDate,   f.regEndTime),
     isRegistrationOpen: f.isRegistrationOpen,
+    whatsappLink: f.whatsappLink.trim(),
+    googleSheetId: (() => {
+      const raw = f.googleSheetId.trim();
+      const match = raw.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+      return match ? match[1] : raw;
+    })(),
     createdBy: f.createdBy,
     tags: f.tags, keyHighlights: f.keyHighlights,
     Theme: f.Theme,
@@ -350,7 +360,17 @@ export function ManagedEventEditDialog({
   }
 
   async function handleSave() {
-    if (!form.title.trim()) { setActionError("Title is required"); return; }
+    if (!form.title.trim()) { setFormTab("details"); setActionError("Title is required"); return; }
+    if (!form.whatsappLink.trim() || !/^https?:\/\/.+/i.test(form.whatsappLink.trim())) {
+      setFormTab("details");
+      setActionError("A valid WhatsApp group link (https://...) is required");
+      return;
+    }
+    if (!form.googleSheetId.trim()) {
+      setFormTab("details");
+      setActionError("Google Sheet ID or Sheets URL is required");
+      return;
+    }
     setSaving(true);
     setActionError(null);
     try {
@@ -494,6 +514,37 @@ export function ManagedEventEditDialog({
                     >
                       {MODE_OPTIONS.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
                     </select>
+                  </div>
+                </div>
+              </section>
+
+              <section>
+                <SectionLabel icon={<Mail className="w-4 h-4" />} title="Registration Email & Sheet Config *" />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-3">
+                  <div>
+                    <label className="text-xs font-medium text-muted-foreground">WhatsApp Group Link *</label>
+                    <input
+                      type="url"
+                      required
+                      value={form.whatsappLink}
+                      onChange={(e) => updateField("whatsappLink", e.target.value)}
+                      className="w-full mt-1 px-3 py-2.5 text-sm border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                      placeholder="https://chat.whatsapp.com/..."
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-medium text-muted-foreground">Google Sheet ID or URL *</label>
+                    <input
+                      type="text"
+                      required
+                      value={form.googleSheetId}
+                      onChange={(e) => updateField("googleSheetId", e.target.value)}
+                      className="w-full mt-1 px-3 py-2.5 text-sm border border-border rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                      placeholder="Paste Sheet ID or https://docs.google.com/spreadsheets/d/..."
+                    />
+                    <p className="text-[11px] text-muted-foreground mt-1">
+                      If you paste a full Google Sheets URL, the ID is extracted automatically.
+                    </p>
                   </div>
                 </div>
               </section>

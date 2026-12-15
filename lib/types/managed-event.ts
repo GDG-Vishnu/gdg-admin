@@ -56,6 +56,8 @@ export interface ManagedEvent {
   registrationStart: string | null;
   registrationEnd: string | null;
   isRegistrationOpen: boolean;
+  whatsappLink: string;
+  googleSheetId: string;
   createdBy: string;
   createdAt: string | null;
   updatedAt: string | null;
