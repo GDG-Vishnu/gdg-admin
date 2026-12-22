@@ -191,7 +191,19 @@ export async function DELETE(
     // Delete all registrations in the subcollection first
     const regsSnapshot = await docRef.collection("registrations").get();
     const batch = db.batch();
-    regsSnapshot.docs.forEach((regDoc) => batch.delete(regDoc.ref));
+    regsSnapshot.docs.forEach((regDoc) => {
+      batch.delete(regDoc.ref);
+      const userId = regDoc.data().userId as string | undefined;
+      if (userId) {
+        batch.delete(
+          db
+            .collection("client_users")
+            .doc(userId)
+            .collection("registrations")
+            .doc(id),
+        );
+      }
+    });
     batch.delete(docRef);
     await batch.commit();
 
