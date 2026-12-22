@@ -119,13 +119,21 @@ export default function ManagedEventDetailPage() {
   const fetchRegCounts = useCallback(async () => {
     try {
       const res = await fetch(
-        `/api/admin/managed-events/${eventId}/registrations`,
+        `/api/admin/managed-events/${eventId}/registrations?limit=1`,
       );
-      const data = await res.json();
-      if (Array.isArray(data)) {
-        setRegCount(data.length);
+      const payload = await res.json();
+      if (Array.isArray(payload)) {
+        setRegCount(payload.length);
         setCheckedInCount(
-          data.filter((r: RegisteredMember) => r.isCheckedIn).length,
+          payload.filter((r: RegisteredMember) => r.isCheckedIn).length,
+        );
+      } else if (payload?.stats) {
+        setRegCount(Number(payload.stats.totalRegistrations ?? 0));
+        setCheckedInCount(Number(payload.stats.checkedInCount ?? 0));
+      } else if (Array.isArray(payload?.data)) {
+        setRegCount(payload.data.length);
+        setCheckedInCount(
+          payload.data.filter((r: RegisteredMember) => r.isCheckedIn).length,
         );
       }
     } catch {

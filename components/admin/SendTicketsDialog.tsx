@@ -22,6 +22,8 @@ import {
   XCircle,
   User,
   FlaskConical,
+  Settings,
+  Save,
 } from "lucide-react";
 import type { ManagedEvent, RegisteredMember } from "@/lib/types/managed-event";
 
@@ -36,10 +38,11 @@ type SendResult = { status: "success" | "error"; message: string };
 function formatDateForTicket(d: string | null): string {
   if (!d) return "TBD";
   try {
-    const date =
-      typeof d === "object" && (d as any)?._seconds
-        ? new Date((d as any)._seconds * 1000)
-        : new Date(d);
+    const seconds =
+      typeof d === "object" && d !== null && "_seconds" in d
+        ? (d as { _seconds: number })._seconds
+        : null;
+    const date = seconds !== null ? new Date(seconds * 1000) : new Date(d);
     if (isNaN(date.getTime())) return "TBD";
     return date.toLocaleDateString("en-IN", {
       day: "2-digit",
@@ -69,16 +72,26 @@ export function SendTicketsDialog({
   // Mode: "single" | "bulk" | "test"
   const [mode, setMode] = useState<"single" | "bulk" | "test">("bulk");
 
+  // Ticket Apps Script URL config
+  const [showScriptConfig, setShowScriptConfig] = useState(false);
+  const [scriptUrl, setScriptUrl] = useState("");
+  const [savingScriptUrl, setSavingScriptUrl] = useState(false);
+
   const eventDate = formatDateForTicket(event.startDate);
 
   const fetchRegistrations = useCallback(async () => {
     setLoadingRegs(true);
     try {
       const res = await fetch(
-        `/api/admin/managed-events/${event.eventId}/registrations`
+        `/api/admin/managed-events/${event.eventId}/registrations?all=true`
       );
-      const data = await res.json();
-      if (Array.isArray(data)) setRegistrations(data);
+      const payload = await res.json();
+      const list = Array.isArray(payload)
+        ? payload
+        : Array.isArray(payload?.data)
+          ? payload.data
+          : [];
+      setRegistrations(list);
     } catch {
       console.error("Failed to load registrations");
     } finally {
@@ -89,12 +102,48 @@ export function SendTicketsDialog({
   useEffect(() => {
     if (open) {
       fetchRegistrations();
+      fetch("/api/admin/send-tickets")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d?.appsScriptUrl) setScriptUrl(d.appsScriptUrl);
+        })
+        .catch(() => {});
       setResult(null);
       setSingleEmail("");
       setSingleName("");
       setSingleUserId("");
     }
   }, [open, fetchRegistrations]);
+
+  const saveScriptUrl = async () => {
+    if (!scriptUrl.trim()) return;
+    setSavingScriptUrl(true);
+    setResult(null);
+    try {
+      const res = await fetch("/api/admin/send-tickets", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ appsScriptUrl: scriptUrl.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setResult({
+          status: "error",
+          message: data.error || "Failed to save Apps Script URL",
+        });
+        return;
+      }
+      setResult({
+        status: "success",
+        message: "Ticket Apps Script URL saved!",
+      });
+      setShowScriptConfig(false);
+    } catch {
+      setResult({ status: "error", message: "Network error while saving URL" });
+    } finally {
+      setSavingScriptUrl(false);
+    }
+  };
 
   const sendSingleTicket = async () => {
     if (!singleEmail || !singleName) return;
@@ -110,6 +159,7 @@ export function SendTicketsDialog({
           name: singleName,
           date: eventDate,
           eventName: event.title,
+          venue: event.venue || "TBD",
           userId: singleUserId || singleEmail,
         }),
       });
@@ -129,6 +179,7 @@ export function SendTicketsDialog({
       // Send tickets one-by-one to each registered member
       let successCount = 0;
       let failCount = 0;
+      let lastError = "";
 
       for (const reg of registrations) {
         try {
@@ -141,14 +192,20 @@ export function SendTicketsDialog({
               name: reg.name,
               date: eventDate,
               eventName: event.title,
-              userId: reg.userId,
+              venue: event.venue || "TBD",
+              userId: reg.userId || reg.email,
             }),
           });
           const data = await res.json();
-          if (data.status === "success") successCount++;
-          else failCount++;
+          if (data.status === "success") {
+            successCount++;
+          } else {
+            failCount++;
+            if (data.message && !lastError) lastError = data.message;
+          }
         } catch {
           failCount++;
+          if (!lastError) lastError = "Network error";
         }
       }
 
@@ -157,7 +214,7 @@ export function SendTicketsDialog({
         message:
           failCount === 0
             ? `All ${successCount} tickets sent successfully!`
-            : `${successCount} sent, ${failCount} failed`,
+            : `${successCount} sent, ${failCount} failed${lastError ? ` — ${lastError}` : ""}`,
       });
     } catch {
       setResult({ status: "error", message: "Bulk send failed" });
@@ -217,13 +274,54 @@ export function SendTicketsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Mail className="w-4 h-4" /> Send Tickets
-          </DialogTitle>
+          <div className="flex items-center justify-between pr-6">
+            <DialogTitle className="flex items-center gap-2">
+              <Mail className="w-4 h-4" /> Send Tickets
+            </DialogTitle>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="h-7 text-xs"
+              onClick={() => setShowScriptConfig((v) => !v)}
+            >
+              <Settings className="w-3.5 h-3.5 mr-1" />
+              Script URL
+            </Button>
+          </div>
           <DialogDescription>
             Send event tickets for <strong>{event.title}</strong>
           </DialogDescription>
         </DialogHeader>
+
+        {showScriptConfig && (
+          <div className="rounded-lg border border-border bg-muted/30 p-3 space-y-2">
+            <Label className="text-xs">Ticket Apps Script Web App URL</Label>
+            <div className="flex gap-2">
+              <Input
+                type="url"
+                value={scriptUrl}
+                onChange={(e) => setScriptUrl(e.target.value)}
+                placeholder="https://script.google.com/macros/s/.../exec"
+                className="h-8 text-xs font-mono flex-1"
+              />
+              <Button
+                type="button"
+                size="sm"
+                className="h-8 text-xs shrink-0"
+                disabled={savingScriptUrl || !scriptUrl.trim()}
+                onClick={saveScriptUrl}
+              >
+                {savingScriptUrl ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
+                ) : (
+                  <Save className="h-3.5 w-3.5 mr-1" />
+                )}
+                Save
+              </Button>
+            </div>
+          </div>
+        )}
 
         {/* Event info strip */}
         <div className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-sm space-y-0.5">
@@ -324,9 +422,9 @@ export function SendTicketsDialog({
                   Or pick from registrations:
                 </p>
                 <div className="max-h-40 overflow-y-auto rounded-lg border border-border divide-y divide-border">
-                  {registrations.map((reg) => (
+                  {registrations.map((reg, idx) => (
                     <button
-                      key={reg.userId}
+                      key={(reg as RegisteredMember & { regId?: string }).regId || reg.userId || reg.email || idx}
                       className="w-full text-left px-3 py-2 hover:bg-muted/50 transition-colors text-sm flex items-center justify-between gap-2"
                       onClick={() => selectRegistrant(reg)}
                     >
@@ -371,9 +469,9 @@ export function SendTicketsDialog({
 
                 {/* Preview of recipients */}
                 <div className="max-h-48 overflow-y-auto rounded-lg border border-border divide-y divide-border">
-                  {registrations.map((reg) => (
+                  {registrations.map((reg, idx) => (
                     <div
-                      key={reg.userId}
+                      key={(reg as RegisteredMember & { regId?: string }).regId || reg.userId || reg.email || idx}
                       className="px-3 py-2 text-sm flex items-center gap-2"
                     >
                       <div className="min-w-0 flex-1">
