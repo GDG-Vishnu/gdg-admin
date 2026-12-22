@@ -101,6 +101,7 @@ export async function PATCH(
       "eventOfficials",
       "faqs",
       "rules",
+      "certificateConfig",
     ];
 
     const data: Record<string, unknown> = {};
@@ -188,12 +189,21 @@ export async function DELETE(
       return NextResponse.json({ error: "Event not found" }, { status: 404 });
     }
 
-    // Delete all registrations in the subcollection first
-    const regsSnapshot = await docRef.collection("registrations").get();
-    const batch = db.batch();
-    regsSnapshot.docs.forEach((regDoc) => batch.delete(regDoc.ref));
-    batch.delete(docRef);
-    await batch.commit();
+    // Delete all registrations and certificates in subcollections first
+    const [regsSnapshot, certsSnapshot] = await Promise.all([
+      docRef.collection("registrations").get(),
+      docRef.collection("certificates").get(),
+    ]);
+    const allRefs = [
+      ...regsSnapshot.docs.map((d) => d.ref),
+      ...certsSnapshot.docs.map((d) => d.ref),
+      docRef,
+    ];
+    for (let i = 0; i < allRefs.length; i += 450) {
+      const batch = db.batch();
+      allRefs.slice(i, i + 450).forEach((ref) => batch.delete(ref));
+      await batch.commit();
+    }
 
     return NextResponse.json({ success: true });
   } catch (error) {

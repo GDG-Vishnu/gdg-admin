@@ -37,10 +37,12 @@ import {
   CheckCircle,
   ClipboardList,
   Palette,
+  Award,
 } from "lucide-react";
 import GoogleLoader from "@/components/GoogleLoader";
 import { ManagedEventEditDialog } from "@/components/admin/ManagedEventEditDialog";
 import { SendTicketsDialog } from "@/components/admin/SendTicketsDialog";
+import { CertificatesDialog } from "@/components/admin/CertificatesDialog";
 import type { ManagedEvent, RegisteredMember } from "@/lib/types/managed-event";
 
 const STATUS_COLORS: Record<string, string> = {
@@ -96,6 +98,7 @@ export default function ManagedEventDetailPage() {
   // Edit dialog
   const [editOpen, setEditOpen] = useState(false);
   const [ticketsOpen, setTicketsOpen] = useState(false);
+  const [certificatesOpen, setCertificatesOpen] = useState(false);
 
   const fetchEvent = useCallback(async () => {
     try {
@@ -188,6 +191,13 @@ export default function ManagedEventDetailPage() {
               onClick={() => setTicketsOpen(true)}
             >
               <Mail className="mr-1.5 h-3.5 w-3.5" /> Send Tickets
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setCertificatesOpen(true)}
+            >
+              <Award className="mr-1.5 h-3.5 w-3.5" /> Certificates
             </Button>
             <Button
               size="sm"
@@ -741,6 +751,12 @@ export default function ManagedEventDetailPage() {
         event={event}
         open={ticketsOpen}
         onOpenChange={setTicketsOpen}
+      />
+
+      <CertificatesDialog
+        event={event}
+        open={certificatesOpen}
+        onOpenChange={setCertificatesOpen}
       />
     </div>
   );
