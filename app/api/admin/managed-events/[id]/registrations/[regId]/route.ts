@@ -85,7 +85,21 @@ export async function DELETE(
       );
     }
 
-    await regRef.delete();
+    // Also remove the mirror doc in client_users/{uid}/registrations/{eventId},
+    // which the user's profile reads to show "registered".
+    const userId = (regDoc.data()?.userId as string | undefined) ?? "";
+    const batch = db.batch();
+    batch.delete(regRef);
+    if (userId) {
+      batch.delete(
+        db
+          .collection("client_users")
+          .doc(userId)
+          .collection("registrations")
+          .doc(id),
+      );
+    }
+    await batch.commit();
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Delete registration error:", error);

@@ -101,7 +101,6 @@ export async function PATCH(
       "eventOfficials",
       "faqs",
       "rules",
-      "certificateConfig",
     ];
 
     const data: Record<string, unknown> = {};
@@ -189,19 +188,32 @@ export async function DELETE(
       return NextResponse.json({ error: "Event not found" }, { status: 404 });
     }
 
-    // Delete all registrations and certificates in subcollections first
+    // Delete all registrations (and their client_users mirror), any legacy
+    // certificates subcollection docs, and the event doc itself.
     const [regsSnapshot, certsSnapshot] = await Promise.all([
       docRef.collection("registrations").get(),
       docRef.collection("certificates").get(),
     ]);
-    const allRefs = [
-      ...regsSnapshot.docs.map((d) => d.ref),
-      ...certsSnapshot.docs.map((d) => d.ref),
-      docRef,
-    ];
-    for (let i = 0; i < allRefs.length; i += 450) {
+    const refsToDelete: FirebaseFirestore.DocumentReference[] = [];
+    regsSnapshot.docs.forEach((regDoc) => {
+      refsToDelete.push(regDoc.ref);
+      const userId = regDoc.data().userId as string | undefined;
+      if (userId) {
+        refsToDelete.push(
+          db
+            .collection("client_users")
+            .doc(userId)
+            .collection("registrations")
+            .doc(id),
+        );
+      }
+    });
+    certsSnapshot.docs.forEach((certDoc) => refsToDelete.push(certDoc.ref));
+    refsToDelete.push(docRef);
+
+    for (let i = 0; i < refsToDelete.length; i += 450) {
       const batch = db.batch();
-      allRefs.slice(i, i + 450).forEach((ref) => batch.delete(ref));
+      refsToDelete.slice(i, i + 450).forEach((ref) => batch.delete(ref));
       await batch.commit();
     }
 
