@@ -46,7 +46,29 @@ Replace the placeholder values with your actual Cloudinary credentials.
 
 ### 5. Folder Structure
 
-All uploaded images are stored in the `gdg_uploads` folder in your Cloudinary account for easy organization.
+All general uploaded images are stored in the `gdg_uploads` folder in your Cloudinary account for easy organization.
+
+Official certificate PDFs are archived in a dedicated root folder (`CLOUDINARY_CERTIFICATE_FOLDER`, default `GDG-VITB-Certificates`):
+
+```
+GDG-VITB-Certificates/
+  {Event-ID}-{Event-Name}/
+    Participation/
+    Appreciation/
+      Gold/
+      Silver/
+      Bronze/
+```
+
+Deterministic `public_id`s (`overwrite: false`, `type: "authenticated"`):
+- Participation: `gdg-certificates/{eventId}/participation/{internalRecordId}`
+- Appreciation: `gdg-certificates/{eventId}/appreciation/{certificateId}`
+
+### 6. Required Cloudinary Account Setting for Certificate PDFs
+
+1. Open **Cloudinary Console > Settings > Security**.
+2. Enable **Allow delivery of PDF and ZIP files** so authorized admin downloads and page-1 PNG previews for `publicCertificates` work properly.
+3. Ensure `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` are configured in Vercel Environment Variables (never expose `CLOUDINARY_API_SECRET` to the browser or Apps Script).
 
 ## Security Notes
 

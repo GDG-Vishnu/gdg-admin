@@ -58,5 +58,39 @@ service cloud.firestore {
     match /recruitment_field_templates/{templateId} {
       allow read, write: if isAdmin();
     }
+
+    // ── Certificate Management Collections ─────────────────────────────
+    match /certificateConfigs/{eventId} {
+      allow read, write: if isAdmin();
+      match /locks/{lockId} {
+        allow read, write: if isAdmin();
+      }
+    }
+
+    match /certificateJobs/{jobId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /privateCertificates/{recordId} {
+      allow read, write: if isAdmin();
+    }
+
+    // Public verification supports ONLY direct 16-char hex ID get lookups.
+    // Unrestricted collection listing is explicitly blocked; writes are Admin SDK only.
+    match /publicCertificates/{certificateId} {
+      allow get: if certificateId.matches('^[A-F0-9]{16}$');
+      allow list: if false;
+      allow write: if false;
+    }
+
+    match /certificateEmailLogs/{logId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /certificateAuditLogs/{auditId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
   }
 }
